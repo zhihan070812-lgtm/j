@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JLPT N2 单词卡</title>
+<style>
+:root{
+  --main:#184a38;
+  --light:#2b7056;
+  --text:#fff;
+  --bg:#f3f7f5;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif;}
+body{background:var(--bg);padding:20px;color:#222;}
+.container{max-width:420px;margin:0 auto;}
+header{background:var(--main);color:white;padding:16px;border-radius:14px;margin-bottom:16px;}
+select{width:100%;padding:10px;border-radius:8px;border:none;font-size:16px;}
+.flip-card{width:100%;height:300px;perspective:1000px;margin:20px 0;}
+.flip-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:0.7s;}
+.flip-card.flipped .flip-inner{transform:rotateY(180deg);}
+.front,.back{position:absolute;width:100%;height:100%;backface-visibility:hidden;border-radius:20px;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;color:white;}
+.front{background:var(--light);}
+.back{background:#204c3c;transform:rotateY(180deg);}
+.word span{margin:0 2px;font-size:28px;font-weight:bold;}
+.col1{color:#ffd866;}
+.col2{color:#86e8b8;}
+.col3{color:#b7d8ff;}
+.phonetic{margin:8px 0;font-size:20px;opacity:0.9;}
+.heart{position:absolute;top:16px;right:16px;font-size:28px;color:#fff;cursor:pointer;}
+.heart.saved{color:#ff6b81;}
+.speaker{position:absolute;top:16px;left:16px;font-size:26px;cursor:pointer;}
+.btn-wrap{display:flex;gap:8px;flex-wrap:wrap;}
+button{flex:1;padding:12px;border:none;border-radius:10px;background:var(--main);color:white;font-size:15px;}
+.modal{display:none;position:fixed;inset:0;background:#0006;align-items:center;justify-content:center;padding:20px;z-index:99;}
+.modal.open{display:flex;}
+.modal-content{background:white;padding:20px;border-radius:16px;width:100%;max-width:400px;max-height:80vh;overflow-y:auto;}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid #eee;}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h2>N2 单词记忆卡</h2>
+    <select id="unitSel">
+      <option value="all">全部单元</option>
+      <option value="unit1">Unit1</option>
+      <option value="unit2">Unit2</option>
+    </select>
+  </header>
+  <div class="flip-card" id="card">
+    <div class="flip-inner">
+      <div class="front">
+        <span class="speaker" id="speakBtn">🔊</span>
+        <span class="heart" id="heartBtn">♡</span>
+        <div class="word" id="wordBox"></div>
+        <div class="phonetic" id="kanaBox"></div>
+      </div>
+      <div class="back">
+        <div id="meaningBox" style="font-size:22px;margin-bottom:12px"></div>
+        <div id="sentBox" style="font-size:16px;opacity:0.9"></div>
+      </div>
+    </div>
+  </div>
+  <div class="btn-wrap">
+    <button id="flipBtn">翻转卡片</button>
+    <button id="nextBtn">随机下一个</button>
+    <button id="showBookBtn">查看生词本</button>
+  </div>
+</div>
+
+<div class="modal" id="bookModal">
+  <div class="modal-content">
+    <h3>生词本</h3>
+    <div id="bookList"></div>
+    <button style="margin-top:12px" id="closeModal">关闭</button>
+  </div>
+</div>
+
+<script>
+// 单词库，你以后在这里追加更多 N2 单词
+const wordList = [
+  {unit:"unit1",word:["結","果"],kana:"けっか",mean:"结果",sent:"結果は良かった。｜结果很好。"},
+  {unit:"unit1",word:["反","対"],kana:"はんたい",mean:"反对",sent:"その案に反対する。｜反对那个方案。"},
+  {unit:"unit2",word:["目","的"],kana:"もくてき",mean:"目的",sent:"目的を達成する。｜达成目的。"},
+];
+let currentIndex = 0;
+let filterList = [...wordList];
+const saved = JSON.parse(localStorage.getItem("n2book")||"[]");
+
+const card = document.getElementById("card");
+const heartBtn = document.getElementById("heartBtn");
+const speakBtn = document.getElementById("speakBtn");
+const wordBox = document.getElementById("wordBox");
+const kanaBox = document.getElementById("kanaBox");
+const meaningBox = document.getElementById("meaningBox");
+const sentBox = document.getElementById("sentBox");
+const unitSel = document.getElementById("unitSel");
+
+function renderCard(){
+  const w = filterList[currentIndex];
+  card.classList.remove("flipped");
+  // 分段彩色
+  wordBox.innerHTML = w.word.map((p,i)=>`<span class="col${i%3+1}">${p}</span>`).join("");
+  kanaBox.textContent = w.kana;
+  meaningBox.textContent = w.mean;
+  sentBox.textContent = w.sent;
+  heartBtn.textContent = saved.includes(w.kana) ? "♥" : "♡";
+  heartBtn.classList.toggle("saved", saved.includes(w.kana));
+}
+
+function randomNext(){
+  if(filterList.length===0) return alert("该单元没有单词");
+  currentIndex = Math.floor(Math.random()*filterList.length);
+  renderCard();
+}
+
+function flipCard(){card.classList.toggle("flipped");}
+
+function speak(){
+  const w = filterList[currentIndex];
+  const u = new SpeechSynthesisUtterance(w.kana);
+  u.lang = "ja-JP";
+  speechSynthesis.speak(u);
+}
+
+function toggleSave(){
+  const w = filterList[currentIndex];
+  if(saved.includes(w.kana)){
+    const idx = saved.indexOf(w.kana);
+    saved.splice(idx,1);
+  }else{saved.push(w.kana);}
+  localStorage.setItem("n2book",JSON.stringify(saved));
+  renderCard();
+  renderBook();
+}
+
+function renderBook(){
+  const wrap = document.getElementById("bookList");
+  wrap.innerHTML = "";
+  const savedWords = wordList.filter(x=>saved.includes(x.kana));
+  savedWords.forEach(item=>{
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `<span>${item.word.join("")}【${item.kana}】${item.mean}</span><button data-k="${item.kana}">移除</button>`;
+    wrap.appendChild(div);
+  })
+  wrap.querySelectorAll("button").forEach(b=>{
+    b.onclick = ()=>{
+      const k = b.dataset.k;
+      const i = saved.indexOf(k);
+      if(i>-1){saved.splice(i,1);localStorage.setItem("n2book",JSON.stringify(saved));renderBook();renderCard();}
+    }
+  })
+}
+
+unitSel.onchange = ()=>{
+  const val = unitSel.value;
+  filterList = val === "all" ? [...wordList] : wordList.filter(x=>x.unit === val);
+  randomNext();
+}
+
+document.getElementById("flipBtn").onclick = flipCard;
+document.getElementById("nextBtn").onclick = randomNext;
+document.getElementById("showBookBtn").onclick = ()=>{
+  renderBook();
+  document.getElementById("bookModal").classList.add("open");
+}
+document.getElementById("closeModal").onclick = ()=>document.getElementById("bookModal").classList.remove("open");
+heartBtn.onclick = toggleSave;
+speakBtn.onclick = speak;
+
+randomNext();
+</script>
+</body>
+</html>
